@@ -10,6 +10,7 @@ import CompositionChart from '../components/CompositionChart';
 import Scoresheet from '../components/Scoresheet';
 import ScoreGraph from '../components/ScoreGraph';
 import GameOverView from '../components/GameOverView';
+import Standings from '../components/Standings';
 
 // Recharts' ResponsiveContainer reads getBoundingClientRect() on mount and needs a
 // ResizeObserver to exist; jsdom gives it a 0×0 box and no observer, so the charts
@@ -269,11 +270,94 @@ describe('Scoresheet', () => {
     expect(onEditRound.mock.calls[0][0].round_number).toBe(3);
   });
 
+  // Player names in the order the rows are drawn.
+  const rowOrder = () => screen.getAllByRole('rowheader').map((th) => th.textContent);
+  const byTotalDesc = (stats) =>
+    [...stats.players].sort((a, b) => b.total - a.total || a.seatIndex - b.seatIndex).map((p) => p.name);
+
+  it('opens sorted by total, highest first', () => {
+    const game = buildGame({ playerCount: 6 });
+    const stats = deriveGameStats(game);
+    render(<Scoresheet game={game} stats={stats} defaultOpen />);
+    expect(rowOrder()).toEqual(byTotalDesc(stats));
+    expect(screen.getByRole('columnheader', { name: /Total/ })).toHaveAttribute('aria-sort', 'descending');
+  });
+
+  it('sorts by name A→Z on click, and Z→A on a second click', () => {
+    const game = buildGame({ playerCount: 6 });
+    const stats = deriveGameStats(game);
+    render(<Scoresheet game={game} stats={stats} defaultOpen />);
+    const alpha = [...NAMES].sort();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Player' }));
+    expect(rowOrder()).toEqual(alpha);
+    expect(screen.getByRole('columnheader', { name: /Player/ })).toHaveAttribute('aria-sort', 'ascending');
+    expect(screen.getByRole('columnheader', { name: /Total/ })).not.toHaveAttribute('aria-sort');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Player' }));
+    expect(rowOrder()).toEqual([...alpha].reverse());
+  });
+
+  it('flips the total order on click, and starts high→low when coming from name', () => {
+    const game = buildGame({ playerCount: 6 });
+    const stats = deriveGameStats(game);
+    render(<Scoresheet game={game} stats={stats} defaultOpen />);
+    const ascending = [...stats.players]
+      .sort((a, b) => a.total - b.total || a.seatIndex - b.seatIndex)
+      .map((p) => p.name);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Total' }));
+    expect(rowOrder()).toEqual(ascending);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Player' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Total' }));
+    expect(rowOrder()).toEqual(byTotalDesc(stats));
+  });
+
   it('omits the edit affordance when no handler is given', () => {
     const game = buildGame({ playerCount: 3 });
     const stats = deriveGameStats(game);
     render(<Scoresheet game={game} stats={stats} defaultOpen />);
     expect(screen.queryByRole('button', { name: /Edit round/ })).not.toBeInTheDocument();
+  });
+});
+
+describe('Standings', () => {
+  // Hand-built stats: only `players` is read, so the fixture stays tiny and the
+  // places are known exactly.
+  const statsWith = (totals) => ({
+    players: totals.map((total, i) => ({ id: `p-${i}`, name: NAMES[i], seatIndex: i, total })),
+  });
+
+  it('lists everyone below the winner, in order, with their place', () => {
+    render(<Standings stats={statsWith([190, 220, -110, 180])} />);
+    const items = screen.getAllByRole('listitem').map((li) => li.textContent);
+    expect(items).toEqual(['2Alice190', '3Dave180', '4Cara-110']);
+    expect(screen.queryByText('Bob')).not.toBeInTheDocument();
+  });
+
+  it('shares a place between tied players', () => {
+    render(<Standings stats={statsWith([100, 50, 50, 10])} />);
+    const items = screen.getAllByRole('listitem').map((li) => li.textContent);
+    expect(items).toEqual(['2Bob50', '2Cara50', '4Dave10']);
+  });
+
+  it('leaves out every co-winner of a draw', () => {
+    render(<Standings stats={statsWith([100, 100, 40, 20])} />);
+    const items = screen.getAllByRole('listitem').map((li) => li.textContent);
+    expect(items).toEqual(['3Cara40', '4Dave20']);
+  });
+
+  it('renders nothing when at most one player is left below the winner', () => {
+    const { container } = render(<Standings stats={statsWith([100, 40])} />);
+    expect(container).toBeEmptyDOMElement();
+  });
+
+  it('shows up in the game-over hero', () => {
+    render(
+      <GameOverView game={buildGame({ playerCount: 4 })} onExit={() => {}} onStartEditRound={() => {}} />
+    );
+    expect(screen.getByRole('heading', { name: 'Standings' })).toBeInTheDocument();
   });
 });
 

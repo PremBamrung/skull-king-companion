@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { deriveGameStats, awardWinners, pointsAtStake, scoredRounds } from '../lib/gameStats';
+import { deriveGameStats, awardWinners, pointsAtStake, scoredRounds, rankStandings } from '../lib/gameStats';
 import { SERIES, SERIES_ALL_PAIRS, colorForSeat, playersInSeatOrder, CHROME } from '../lib/vizTheme';
 
 // --- Fixtures ----------------------------------------------------------------
@@ -539,5 +539,26 @@ describe('vizTheme palette', () => {
     const input = [player('Cara', 2), player('Alice', 0)];
     playersInSeatOrder(input);
     expect(input.map((p) => p.name)).toEqual(['Cara', 'Alice']);
+  });
+});
+
+describe('rankStandings', () => {
+  const p = (id, total, seatIndex) => ({ id, name: id, total, seatIndex });
+
+  it('ranks by total, highest first', () => {
+    const ranked = rankStandings([p('a', 10, 0), p('b', 30, 1), p('c', -20, 2)]);
+    expect(ranked.map((x) => [x.id, x.place])).toEqual([['b', 1], ['a', 2], ['c', 3]]);
+  });
+
+  it('gives tied players the same place and skips the next one', () => {
+    const ranked = rankStandings([p('a', 50, 0), p('b', 20, 1), p('c', 50, 2), p('d', 20, 3), p('e', 0, 4)]);
+    expect(ranked.map((x) => [x.id, x.place])).toEqual([
+      ['a', 1], ['c', 1], ['b', 3], ['d', 3], ['e', 5],
+    ]);
+  });
+
+  it('handles an empty or missing list', () => {
+    expect(rankStandings([])).toEqual([]);
+    expect(rankStandings(undefined)).toEqual([]);
   });
 });

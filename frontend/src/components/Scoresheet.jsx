@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { useGameStore } from '../store';
 import { translations } from '../i18n';
 import { Card, cn } from './UI';
-import { Table, ChevronRight, Edit } from 'lucide-react';
+import { Table, ChevronRight, Edit, ArrowUp, ArrowDown, ArrowUpDown } from 'lucide-react';
 import { scoredRounds } from '../lib/gameStats';
 import { CHROME, colorForSeat } from '../lib/vizTheme';
 
@@ -15,17 +15,59 @@ import { CHROME, colorForSeat } from '../lib/vizTheme';
 // deliberately absent from the stat tiles, where a large standalone number wants
 // proportional figures.
 
+// The direction each column starts in when it becomes the active sort.
+const FIRST_DIRECTION = { name: 'asc', total: 'desc' };
+
+/** A header that sorts the rows. Visible label = accessible name. */
+function SortHeader({ label, title, active, direction, onClick, align = 'left' }) {
+  const Icon = !active ? ArrowUpDown : direction === 'asc' ? ArrowUp : ArrowDown;
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      title={title}
+      className={cn(
+        'inline-flex items-center gap-1 rounded px-1 -mx-1 font-bold hover:text-brand-teal transition-colors',
+        align === 'right' && 'flex-row-reverse'
+      )}
+    >
+      <span>{label}</span>
+      <Icon size={12} aria-hidden="true" className={active ? 'text-brand-teal' : 'opacity-40'} />
+    </button>
+  );
+}
+
 export default function Scoresheet({ game, stats, onEditRound, defaultOpen = false }) {
   const { language } = useGameStore();
   const t = (key) => translations[language][key] || key;
   const [open, setOpen] = useState(defaultOpen);
+  // Opens ranked, so the sheet reads like a leaderboard.
+  const [sort, setSort] = useState({ key: 'total', direction: 'desc' });
 
   const rounds = scoredRounds(game);
   if (rounds.length === 0) return null;
 
-  // Seat order, so the colored dot beside each name matches every chart.
-  const players = [...(game.players ?? [])].sort((a, b) => a.seat_index - b.seat_index);
   const totalFor = (playerId) => stats?.byPlayerId.get(playerId)?.total ?? 0;
+
+  // Row order follows the chosen sort; ties fall back to seat order. The coloured
+  // dot stays tied to the seat, so it still matches every chart after a sort.
+  const sign = sort.direction === 'asc' ? 1 : -1;
+  const players = [...(game.players ?? [])].sort((a, b) => {
+    const primary =
+      sort.key === 'name'
+        ? a.name.localeCompare(b.name, language, { sensitivity: 'base' })
+        : totalFor(a.id) - totalFor(b.id);
+    return sign * primary || a.seat_index - b.seat_index;
+  });
+
+  const toggleSort = (key) =>
+    setSort((cur) =>
+      cur.key === key
+        ? { key, direction: cur.direction === 'asc' ? 'desc' : 'asc' }
+        : { key, direction: FIRST_DIRECTION[key] }
+    );
+  const ariaSort = (key) =>
+    sort.key === key ? (sort.direction === 'asc' ? 'ascending' : 'descending') : undefined;
 
   return (
     <Card className="overflow-hidden">
@@ -57,8 +99,15 @@ export default function Scoresheet({ game, stats, onEditRound, defaultOpen = fal
                   className="sticky left-0 z-10 bg-brand-parchment text-left font-bold px-3 py-2 whitespace-nowrap"
                   style={{ color: CHROME.inkSecondary }}
                   scope="col"
+                  aria-sort={ariaSort('name')}
                 >
-                  {t('player')}
+                  <SortHeader
+                    label={t('player')}
+                    title={`${t('sort_by')} ${t('player').toLowerCase()}`}
+                    active={sort.key === 'name'}
+                    direction={sort.direction}
+                    onClick={() => toggleSort('name')}
+                  />
                 </th>
                 {rounds.map((r) => (
                   <th key={r.id} className="px-2 py-2 font-bold whitespace-nowrap" scope="col">
@@ -85,8 +134,16 @@ export default function Scoresheet({ game, stats, onEditRound, defaultOpen = fal
                   className="px-3 py-2 text-right font-bold whitespace-nowrap"
                   style={{ color: CHROME.inkSecondary }}
                   scope="col"
+                  aria-sort={ariaSort('total')}
                 >
-                  {t('total')}
+                  <SortHeader
+                    label={t('total')}
+                    title={`${t('sort_by')} ${t('total').toLowerCase()}`}
+                    active={sort.key === 'total'}
+                    direction={sort.direction}
+                    onClick={() => toggleSort('total')}
+                    align="right"
+                  />
                 </th>
               </tr>
             </thead>

@@ -9,6 +9,7 @@ import DaringScatter from './DaringScatter';
 import BidBiasChart from './BidBiasChart';
 import CompositionChart from './CompositionChart';
 import Scoresheet from './Scoresheet';
+import Standings from './Standings';
 import { deriveGameStats } from '../lib/gameStats';
 import { CHROME, STATUS } from '../lib/vizTheme';
 
@@ -57,6 +58,9 @@ export default function GameOverView({ game, onExit, onStartEditRound, isRefresh
               : `${t('hero_points_winning_by')} ${stats.margin}`}
           </div>
         </div>
+
+        {/* The rest of the table, so the final order is visible without scrolling. */}
+        <Standings stats={stats} />
 
         <div className="shrink-0">
           <Button onClick={onExit} variant="secondary" className="w-full md:w-auto">

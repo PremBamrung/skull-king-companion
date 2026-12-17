@@ -118,6 +118,8 @@ export const translations = {
     full_scoresheet: "Full Scoresheet",
     scoresheet_key_cell: "Each cell: tricks won / bid, then the points for that round.",
     scoresheet_key_bonus: "A third line is bonus points — kept (+) or lost (×).",
+    sort_by: "Sort by",
+    standings: "Standings",
 
     // Rules Modal
     hierarchy: "Card Hierarchy",
@@ -297,6 +299,8 @@ export const translations = {
     full_scoresheet: "Feuille de Score Complète",
     scoresheet_key_cell: "Chaque case : plis gagnés / enchère, puis les points de la manche.",
     scoresheet_key_bonus: "Une troisième ligne indique les bonus — conservés (+) ou perdus (×).",
+    sort_by: "Trier par",
+    standings: "Classement",
 
     // Rules Modal
     hierarchy: "Hiérarchie des Cartes",

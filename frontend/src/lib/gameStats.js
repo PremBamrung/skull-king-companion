@@ -275,3 +275,20 @@ export function awardWinners(players, value, { direction = 'max', allowZero = fa
 
   return { winners, value: best };
 }
+
+/**
+ * Final standings: every player by total, highest first, with a competition-style
+ * place (1, 2, 2, 4) so tied players share a place. Equal totals keep seat order.
+ *
+ * @param {Array} players  per-player stats (deriveGameStats().players)
+ * @returns {Array<object>} the same objects with a `place` field, ranked
+ */
+export function rankStandings(players) {
+  const ranked = [...(players ?? [])].sort(
+    (a, b) => b.total - a.total || a.seatIndex - b.seatIndex
+  );
+  return ranked.map((p, i) => ({
+    ...p,
+    place: ranked.findIndex((q) => q.total === p.total) + 1,
+  }));
+}
